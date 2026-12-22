@@ -1,0 +1,80 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[british]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
+\usepackage[margin=25mm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+\emergencystretch=2em
+\graphicspath{{../figures/}{figures/}}
+\setlength{\bibsep}{2pt}
+\renewcommand{\bibfont}{\small}
+\setcounter{topnumber}{3}\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.8}
+% ---- text ----
+\title{Mapping the landing site from descent images with Gaussian splatting}
+\author{Peter Metry}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+A lander photographs its landing site from every altitude on the way down. I tested whether these images, taken for navigation, can be turned into a terrain map that a rover can use after touchdown. The terrain is represented by 18\,000 three-dimensional Gaussians that are optimised until they reproduce the images. On four simulated lunar sites and three descent paths the height error of the resulting map was \SI{0.19}{m} (RMS), against \SI{0.29}{m} for classical plane-sweep stereo from the same images and \SI{0.53}{m} for the orbital elevation model known before landing. Slopes improve from 8.5 to \SI{4.5}{\degree}. Rover paths planned on the map cross \SI{1.3}{m} of hazardous ground on average instead of \SI{3.3}{m}. The map still misses two thirds of the hazards for a rover, which are too small for images taken above \SI{25}{m}.
+\end{abstract}
+
+\section{Idea}
+The best map of a landing site before touchdown comes from orbit, with height samples every few metres. The descent camera sees the same ground at a few centimetres per pixel, but its images are used for navigation and then stored. The open challenge asks for a 3D map from these images, made with neural or splatting methods and handed to the rover.
+
+\citet{mildenhall2020} showed that a scene can be reconstructed by optimising a differentiable renderer until it reproduces a set of photographs. \citet{kerbl2023} replaced the neural field by explicit 3D Gaussians, which makes rendering fast. A descent is an unusual case for these methods. All views look down at nearly the same ground, the baseline between neighbouring images is small compared with the distance, and the scale changes by a factor of five between the first and the last image.
+
+\section{Simulated descents}
+A site is \SI{144}{m} wide with fractal relief, craters and rocks, rendered at \SI{15}{cm} resolution with Hapke's reflectance model~\cite{hapke2012} and cast shadows at \SI{28}{\degree} of solar elevation. Eighteen images of $288\times288$ pixels are taken between 120 and \SI{25}{m} altitude. Three paths are flown: slanted with \SI{55}{m} of ground track, vertical, and vertical with a sidestep of \SI{25}{m} near the end, as after a divert.
+
+The navigation gives the relative camera poses with errors of \SI{5}{cm} per axis and \SI{0.02}{\degree}. The orbital elevation model has samples every \SI{5}{m} with \SI{0.8}{m} of noise. The rover map covers $40\times40$~m around the touchdown point.
+
+\section{Method}
+\paragraph{Poses.} SIFT features~\cite{lowe2004} are matched between neighbouring images where the navigation says they should be. A bundle adjustment with the navigation poses as priors uses about 3500 tracks per descent. It reduces the relative position error of the cameras from 8.4 to \SI{3.7}{cm}.
+
+\paragraph{Stereo baseline.} For each map cell, heights around the orbital model are tested in steps of \SI{5}{cm}, and the height at which the image patches correlate best is kept~\cite{collins1996}. Its raw result is noisy, with \SI{0.62}{m} RMS on the tuning sites. I therefore smooth the difference to the orbital model with a Gaussian whose width was chosen on those sites. Without this step the comparison would be unfair to stereo.
+
+\paragraph{Splatting.} The Gaussians lie on three nested grids with spacings of 1.2, 0.6 and \SI{0.35}{m}, finest around the touchdown point. Each has a height, a small horizontal shift, a radius, a brightness and an opacity. A Gaussian is drawn as a round spot, and overlapping spots are blended by opacity. The sorting by depth of the original method is left out, since terrain seen from above hides hardly anything. The loss compares brightness and brightness gradients of rendered and real images and adds a penalty on the difference between a Gaussian and the mean of its neighbours. The heights start from the stereo result where it is reliable. The optimisation runs from coarse to fine images and also refines the poses. The rasteriser and its gradient are written in C and take about 20 to 40~ms per image on one processor core; a fit of 1000 steps takes half a minute.
+
+The weight of the smoothness penalty was chosen on two sites that are not used again (Fig.~\ref{fig:views}, right). The result is not sensitive to it between 0.25 and 0.5.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{maps}
+\caption{One site after a slanted descent. Top: shaded maps. Bottom: camera positions, and height errors after removing a constant offset.}\label{fig:maps}\end{figure}
+
+\section{Results}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{results}
+\caption{Four sites and three descent paths. Large symbols are means, small ones single sites. (d) Length of hazardous ground crossed on \SI{17}{m} drives planned with each map.}\label{fig:res}\end{figure}
+
+\begin{table}[t]\centering\small\caption{Mean over 12 descents. Hazards are slopes above \SI{18}{\degree} or steps above \SI{30}{cm}; they cover 16\,\% of the ground. The last column is the extra cost of the rover's paths over the best possible ones.}\label{tab:m}
+\begin{tabular}{lcccccc}\toprule
+& height, & height, & slope, & hazards & correct among & extra\\
+map & RMS [m] & median [m] & RMS [deg] & found & those marked & path cost\\\midrule
+orbital model & 0.525 & 0.340 & 8.5 & 43\,\% & 18\,\% & 5.8\\
+stereo & 0.289 & 0.150 & 6.4 & 26\,\% & 24\,\% & 3.5\\
+splatting & 0.193 & 0.101 & 4.5 & 31\,\% & 66\,\% & 2.0\\\bottomrule
+\end{tabular}\end{table}
+
+Splatting has the lowest height and slope errors on every path (Fig.~\ref{fig:res}, Table~\ref{tab:m}). The main reason is that it uses all images at once. A height that would explain two of them but not the others is rejected, while a pairwise method keeps it. The sidestep before landing helps both methods, because it adds baseline at low altitude.
+
+Images that were kept out of the fit are reproduced with a peak signal-to-noise ratio of \SI{27.6}{dB} (Fig.~\ref{fig:views}). I would not read much into this number: a flat, well-painted surface would also score well when seen from above. The height map is the real test.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{views}
+\caption{Left: an image that was not used in the fit, the same view rendered from the Gaussians, and their difference. Right: height error on the tuning sites against the smoothing weight.}\label{fig:views}\end{figure}
+
+\paragraph{Which steps matter?} On the slanted path the full method reaches \SI{0.246}{m}. With the raw navigation poses the error is \SI{0.264}{m}, and \SI{0.250}{m} if the poses are refined inside the fit. Starting from the orbital model instead of stereo gives \SI{0.273}{m}. None of these is decisive. The smoothness penalty is: with a weight of 0.02 instead of 0.25, a first test on one tuning site gave 1.8 times the error on the vertical path and 3 times on the slanted one.
+
+\paragraph{For the rover.} Twelve goals at \SI{17}{m} from the lander are planned on each map and evaluated on the true ground. Paths planned on the orbital model cross \SI{3.3}{m} of hazards on average, those on the splatting map \SI{1.3}{m}. The map finds only 31\,\% of the hazardous cells. Most hazards are rocks and small crater rims, and a \SI{30}{cm} rock covers a few pixels even in the last image. The orbital model seems to find more, 43\,\%, but four out of five of its warnings are false.
+
+\section{Limits and use}
+The images are rendered with the same reflectance everywhere up to a random albedo, and there is no dust, no motion blur and no moving shadow of the lander. The three last effects matter most below \SI{25}{m}, where images would be most useful for small hazards. Real poses would also contain errors that change slowly, which are harder to remove than the independent ones used here.
+
+For a rover the map is good for the first plan: large slopes, craters and the direction to go. The hazards near the wheels still have to be found by the rover's own cameras. The code and all results are at \url{https://github.com/petermetry/lander-gaussian-splatting}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+\end{document}
