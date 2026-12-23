@@ -2,6 +2,10 @@
 
 A lander photographs its landing site all the way down. This project turns 18 of these images into a terrain map for the rover by optimising 18 000 3D Gaussians until they reproduce the images, and compares the map with plane-sweep stereo and with the orbital elevation model known before landing.
 
+![The fit](figures/fit.gif)
+
+The fit on one site. It starts from stereo heights and grey spots, and passes the accuracy of the orbital elevation model after about 15 steps.
+
 ![Maps](figures/maps.png)
 
 ## Results
@@ -19,6 +23,14 @@ Mean over four simulated lunar sites and three descent paths, 40 m x 40 m around
 
 ![Results](figures/results.png)
 
+## What the model is made of
+
+![Gaussians](figures/gaussians.png)
+
+A flight around the finished model, from places where no photo was taken:
+
+![Flight around the model](figures/flyover.gif)
+
 Details in [`report/report.pdf`](report/report.pdf).
 
 ## Run it
@@ -28,6 +40,8 @@ pip install -r requirements.txt      # a C compiler with OpenMP is needed for th
 cd src
 python run.py       # tuning, 12 descents and three ablations; about 40 min on two cores
 python figures.py   # needs results/maps_slanted.pkl, which run.py writes
+python explain.py   # gaussians.png
+python animate.py   # fit.gif and flyover.gif; needs ffmpeg
 ```
 
 No GPU is needed: the rasteriser and its gradients are written in C and run at 20 to 40 ms per 288 x 288 image.

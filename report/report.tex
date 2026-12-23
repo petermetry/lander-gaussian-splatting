@@ -41,6 +41,11 @@ The navigation gives the relative camera poses with errors of \SI{5}{cm} per axi
 
 \paragraph{Splatting.} The Gaussians lie on three nested grids with spacings of 1.2, 0.6 and \SI{0.35}{m}, finest around the touchdown point. Each has a height, a small horizontal shift, a radius, a brightness and an opacity. A Gaussian is drawn as a round spot, and overlapping spots are blended by opacity. The sorting by depth of the original method is left out, since terrain seen from above hides hardly anything. The loss compares brightness and brightness gradients of rendered and real images and adds a penalty on the difference between a Gaussian and the mean of its neighbours. The heights start from the stereo result where it is reliable. The optimisation runs from coarse to fine images and also refines the poses. The rasteriser and its gradient are written in C and take about 20 to 40~ms per image on one processor core; a fit of 1000 steps takes half a minute.
 
+Fig.~\ref{fig:gau} shows the result on one site. On a cut through the ground the Gaussians follow the surface with an error of \SI{0.20}{m} (RMS). The largest errors are near the border of the map, which the lowest images do not show.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{gaussians}
+\caption{(a) The fitted Gaussians drawn at 28\,\% of their size, (b) at full size and blended, (c) the image of the same place, which was not used. (d) A cut through the site.}\label{fig:gau}\end{figure}
+
 The weight of the smoothness penalty was chosen on two sites that are not used again (Fig.~\ref{fig:views}, right). The result is not sensitive to it between 0.25 and 0.5.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{maps}
