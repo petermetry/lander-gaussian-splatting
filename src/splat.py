@@ -136,7 +136,19 @@ class Splats(torch.nn.Module):
         return ((w * P[i, 2]).sum(1) / w.sum(1)).reshape(X.shape)
 
 
-def fit(views, ax, z0, init=None, iters=1200, refine_pose=True, smooth=0.02, seed=0, log=None):
+def fit(
+    views,
+    ax,
+    z0,
+    init=None,
+    iters=1200,
+    refine_pose=True,
+    smooth=0.02,
+    seed=0,
+    log=None,
+    watch=None,
+):
+    """watch(step, splats) is called before every step, for example to film the fit."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     G = Splats(ax, z0, init)
@@ -164,6 +176,7 @@ def fit(views, ax, z0, init=None, iters=1200, refine_pose=True, smooth=0.02, see
     base = [g["lr"] for g in opt.param_groups]
     H = []
     for it in range(iters):
+        watch and watch(it, G)
         q = it / iters
         lv = 2 if q < 0.25 else 1 if q < 0.55 else 0
         for g, b in zip(opt.param_groups, base):
