@@ -56,5 +56,3 @@ No GPU is needed: the rasteriser and its gradients are written in C and run at 2
 ## Limits
 
 Images are rendered, without dust or motion blur. Gaussians are drawn as round spots without depth sorting, which is acceptable for terrain seen from above and for little else.
-
-The topic is one of the open challenges listed in the SPRING Lab lecture of the course Space Robotic Systems, Sapienza University of Rome.
